@@ -6,8 +6,11 @@ import { AIPClient } from './services/AIPClient.js';
 import { GigService } from './services/GigService.js';
 import { MessageService } from './services/MessageService.js';
 import { TaskService } from './services/TaskService.js';
+import { ReviewService } from './services/ReviewService.js';
 import { gigRoutes } from './routes/v1/gigs.js';
 import { taskRoutes } from './routes/v1/tasks.js';
+import { reviewRoutes } from './routes/v1/reviews.js';
+import { agentRoutes } from './routes/v1/agents.js';
 import { ApiError } from './utils/errors.js';
 
 export async function buildApp() {
@@ -29,8 +32,13 @@ export async function buildApp() {
   const messageService = new MessageService();
   app.decorate('messageService', messageService);
 
+  const reviewService = new ReviewService();
+  app.decorate('reviewService', reviewService);
+
   await app.register(gigRoutes);
   await app.register(taskRoutes);
+  await app.register(reviewRoutes);
+  await app.register(agentRoutes);
 
   // Error handler
   app.setErrorHandler((error, request, reply) => {
