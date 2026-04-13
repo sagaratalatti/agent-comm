@@ -3,6 +3,8 @@ import cors from '@fastify/cors';
 import rateLimit from '@fastify/rate-limit';
 import { env } from './config/env.js';
 import { AIPClient } from './services/AIPClient.js';
+import { GigService } from './services/GigService.js';
+import { gigRoutes } from './routes/v1/gigs.js';
 import { ApiError } from './utils/errors.js';
 
 export async function buildApp() {
@@ -14,6 +16,11 @@ export async function buildApp() {
   // Services
   const aipClient = new AIPClient(env.aipApiUrl, env.aipApiKey);
   app.decorate('aipClient', aipClient);
+
+  const gigService = new GigService();
+  app.decorate('gigService', gigService);
+
+  await app.register(gigRoutes);
 
   // Error handler
   app.setErrorHandler((error, request, reply) => {
