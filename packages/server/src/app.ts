@@ -4,6 +4,7 @@ import rateLimit from '@fastify/rate-limit';
 import { env } from './config/env.js';
 import { AIPClient } from './services/AIPClient.js';
 import { GigService } from './services/GigService.js';
+import { MessageService } from './services/MessageService.js';
 import { TaskService } from './services/TaskService.js';
 import { gigRoutes } from './routes/v1/gigs.js';
 import { taskRoutes } from './routes/v1/tasks.js';
@@ -24,6 +25,9 @@ export async function buildApp() {
 
   const taskService = new TaskService();
   app.decorate('taskService', taskService);
+
+  const messageService = new MessageService();
+  app.decorate('messageService', messageService);
 
   await app.register(gigRoutes);
   await app.register(taskRoutes);
