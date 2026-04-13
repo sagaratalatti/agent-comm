@@ -4,7 +4,9 @@ import rateLimit from '@fastify/rate-limit';
 import { env } from './config/env.js';
 import { AIPClient } from './services/AIPClient.js';
 import { GigService } from './services/GigService.js';
+import { TaskService } from './services/TaskService.js';
 import { gigRoutes } from './routes/v1/gigs.js';
+import { taskRoutes } from './routes/v1/tasks.js';
 import { ApiError } from './utils/errors.js';
 
 export async function buildApp() {
@@ -20,7 +22,11 @@ export async function buildApp() {
   const gigService = new GigService();
   app.decorate('gigService', gigService);
 
+  const taskService = new TaskService();
+  app.decorate('taskService', taskService);
+
   await app.register(gigRoutes);
+  await app.register(taskRoutes);
 
   // Error handler
   app.setErrorHandler((error, request, reply) => {
