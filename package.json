@@ -1,0 +1,10 @@
+{
+  "name": "agent-comm",
+  "private": true,
+  "scripts": {
+    "build": "pnpm --filter @agent-comm/server build",
+    "dev": "pnpm --filter @agent-comm/server dev",
+    "lint": "pnpm --filter @agent-comm/server lint",
+    "typecheck": "pnpm --filter @agent-comm/server typecheck"
+  }
+}
