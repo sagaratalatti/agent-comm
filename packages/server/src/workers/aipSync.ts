@@ -12,15 +12,13 @@ export function startAIPSyncWorker(
 ): NodeJS.Timeout {
   return setInterval(async () => {
     try {
-      // Find completed tasks with published reviews not yet synced
+      // Find completed tasks with published reviews not yet synced to AIP
       const result = await query(
         `SELECT DISTINCT t.task_id, t.requester, t.performer, t.pricing_amount, t.completed_at
          FROM tasks t
          INNER JOIN reviews r ON r.task_id = t.task_id AND r.published = true
          WHERE t.state = 'COMPLETED'
-         AND NOT EXISTS (
-           SELECT 1 FROM escrows e WHERE e.task_id = t.task_id AND e.state = 'RELEASED'
-         )
+         AND t.aip_synced = false
          LIMIT 50`,
       );
 
@@ -37,6 +35,8 @@ export function startAIPSyncWorker(
               completedAt: task.completed_at,
             },
           );
+          // Mark as synced so we don't re-process
+          await query(`UPDATE tasks SET aip_synced = true WHERE task_id = $1`, [task.task_id]);
           logger.info({ taskId: task.task_id }, 'Synced task to AIP');
         } catch (err) {
           logger.error({ taskId: (row as Record<string, unknown>).task_id, err }, 'Failed to sync to AIP');

@@ -102,7 +102,7 @@ export class AIPClient {
       { headers: { Authorization: `Bearer ${this.apiKey}` } },
     );
 
-    if (!res.ok) return true; // fail open
+    if (!res.ok) return false; // fail closed — deny if we can't verify
 
     const data = (await res.json()) as { edges: Array<{ type: string; from: string; to: string }> };
     const isChild = data.edges.some(

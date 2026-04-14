@@ -120,7 +120,7 @@ contract TaskEscrow is ITaskEscrow, AccessControl, ReentrancyGuard {
         emit EscrowRefunded(taskId, requesterShare);
     }
 
-    function dispute(bytes32 taskId) external {
+    function dispute(bytes32 taskId) external nonReentrant {
         Escrow storage e = escrows[taskId];
         if (e.amount == 0) revert EscrowNotFound();
         if (e.requester != msg.sender) revert NotRequester();

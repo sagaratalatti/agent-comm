@@ -7,6 +7,7 @@ import {
 } from './handler.js';
 import { drain } from './queue.js';
 import { query } from '../config/database.js';
+import { hashApiKey } from '../middleware/auth.js';
 
 interface AuthMessage {
   type: 'auth';
@@ -50,6 +51,19 @@ export function createWebSocketGateway(
         }
 
         const authMsg = parsed as unknown as AuthMessage;
+
+        // Validate API key belongs to the claimed fingerprint
+        const keyHash = hashApiKey(authMsg.apiKey);
+        const keyResult = await query(
+          `SELECT fingerprint FROM api_keys WHERE key_hash = $1 AND revoked_at IS NULL`,
+          [keyHash],
+        );
+        if (keyResult.rows.length === 0 || (keyResult.rows[0] as Record<string, unknown>).fingerprint !== authMsg.fingerprint) {
+          ws.send(JSON.stringify({ type: 'auth_error', reason: 'Invalid API key' }));
+          ws.close();
+          return;
+        }
+
         try {
           await aipClient.verifyMasterAgent(authMsg.fingerprint);
         } catch (err) {

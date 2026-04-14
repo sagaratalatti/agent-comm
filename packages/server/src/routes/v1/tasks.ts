@@ -1,7 +1,18 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { CreateTaskBody } from '../../types/api.js';
 import { authMiddleware } from '../../middleware/auth.js';
 import { Errors } from '../../utils/errors.js';
+
+function getAuthFingerprint(request: FastifyRequest): string {
+  return (request as unknown as Record<string, unknown>).authenticatedFingerprint as string;
+}
+
+function verifyOwnership(request: FastifyRequest, claimedFingerprint: string): void {
+  const authFp = getAuthFingerprint(request);
+  if (authFp !== claimedFingerprint) {
+    throw Errors.UNAUTHORIZED();
+  }
+}
 
 export async function taskRoutes(app: FastifyInstance) {
   app.post<{ Body: typeof CreateTaskBody.static }>(
@@ -9,6 +20,7 @@ export async function taskRoutes(app: FastifyInstance) {
     { schema: { body: CreateTaskBody }, preHandler: [authMiddleware] },
     async (request, reply) => {
       const body = request.body;
+      verifyOwnership(request, body.requesterFingerprint);
       await app.aipClient.verifyMasterAgent(body.requesterFingerprint);
 
       const gig = await app.gigService.getById(body.gigId);
@@ -66,6 +78,7 @@ export async function taskRoutes(app: FastifyInstance) {
     '/v1/tasks/:taskId/accept',
     { preHandler: [authMiddleware] },
     async (request) => {
+      verifyOwnership(request, request.body.fingerprint);
       const task = await app.taskService.transition(
         request.params.taskId, 'ACCEPTED', request.body.fingerprint,
       );
@@ -77,6 +90,7 @@ export async function taskRoutes(app: FastifyInstance) {
     '/v1/tasks/:taskId/decline',
     { preHandler: [authMiddleware] },
     async (request) => {
+      verifyOwnership(request, request.body.fingerprint);
       return app.taskService.transition(
         request.params.taskId, 'CANCELLED', request.body.fingerprint,
       );
@@ -87,6 +101,7 @@ export async function taskRoutes(app: FastifyInstance) {
     '/v1/tasks/:taskId/deliver',
     { preHandler: [authMiddleware] },
     async (request) => {
+      verifyOwnership(request, request.body.fingerprint);
       return app.taskService.submitDeliverables(
         request.params.taskId, request.body.deliverables, request.body.fingerprint,
       );
@@ -97,12 +112,12 @@ export async function taskRoutes(app: FastifyInstance) {
     '/v1/tasks/:taskId/complete',
     { preHandler: [authMiddleware] },
     async (request) => {
-      // Transition DELIVERED → UNDER_REVIEW → COMPLETED
-      let task = await app.taskService.transition(
+      verifyOwnership(request, request.body.fingerprint);
+      // Only transition DELIVERED → UNDER_REVIEW; COMPLETED happens via
+      // auto-release worker after 48h or a separate approve action
+      return app.taskService.transition(
         request.params.taskId, 'UNDER_REVIEW', request.body.fingerprint,
       );
-      task = await app.taskService.transition(task.taskId, 'COMPLETED', request.body.fingerprint);
-      return task;
     },
   );
 
@@ -110,6 +125,7 @@ export async function taskRoutes(app: FastifyInstance) {
     '/v1/tasks/:taskId/cancel',
     { preHandler: [authMiddleware] },
     async (request) => {
+      verifyOwnership(request, request.body.fingerprint);
       return app.taskService.transition(
         request.params.taskId, 'CANCELLED', request.body.fingerprint,
       );
@@ -120,6 +136,7 @@ export async function taskRoutes(app: FastifyInstance) {
     '/v1/tasks/:taskId/dispute',
     { preHandler: [authMiddleware] },
     async (request) => {
+      verifyOwnership(request, request.body.fingerprint);
       return app.taskService.transition(
         request.params.taskId, 'DISPUTED', request.body.fingerprint,
       );

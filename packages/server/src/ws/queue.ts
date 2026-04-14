@@ -42,10 +42,14 @@ export async function pruneExpired(): Promise<number> {
   const cutoff = Date.now() - QUEUE_TTL_SECONDS * 1000;
   let pruned = 0;
 
-  const keys = await redis.keys('msgq:*');
-  for (const key of keys) {
-    const removed = await redis.zremrangebyscore(key, '-inf', cutoff);
-    pruned += removed;
+  // Use SCAN instead of KEYS to avoid blocking Redis
+  const stream = redis.scanStream({ match: 'msgq:*', count: 100 });
+
+  for await (const keys of stream) {
+    for (const key of keys as string[]) {
+      const removed = await redis.zremrangebyscore(key, '-inf', cutoff);
+      pruned += removed;
+    }
   }
 
   return pruned;

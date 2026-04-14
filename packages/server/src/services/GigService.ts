@@ -1,5 +1,6 @@
 import { query } from '../config/database.js';
 import { isValidCategory } from '../utils/categories.js';
+import { ApiError } from '../utils/errors.js';
 import type { Gig } from '../types/gig.js';
 
 interface CreateGigInput {
@@ -50,7 +51,7 @@ function rowToGig(row: Record<string, unknown>): Gig {
 export class GigService {
   async create(input: CreateGigInput): Promise<Gig> {
     if (!isValidCategory(input.category)) {
-      throw new Error(`Invalid category: ${input.category}`);
+      throw new ApiError('INVALID_CATEGORY', `Invalid category: ${input.category}`, 400);
     }
 
     const result = await query(

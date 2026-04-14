@@ -117,10 +117,18 @@ export class TaskService {
       values.push(new Date().toISOString());
     }
 
+    updates.push(`updated_at = now()`);
+    const stateIdx = idx;
+    values.push(task.state);
+
     const result = await query(
-      `UPDATE tasks SET ${updates.join(', ')} WHERE task_id = $1 RETURNING *`,
+      `UPDATE tasks SET ${updates.join(', ')} WHERE task_id = $1 AND state = $${stateIdx} RETURNING *`,
       values,
     );
+
+    if (result.rows.length === 0) {
+      throw Errors.TASK_INVALID_STATE(task.state, newState);
+    }
 
     return rowToTask(result.rows[0] as Record<string, unknown>);
   }

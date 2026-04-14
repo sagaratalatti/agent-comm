@@ -7,6 +7,8 @@ import { startReviewWindowWorker } from './workers/reviewWindow.js';
 import { startDeadlineChecker } from './workers/deadlineChecker.js';
 import { startQueuePruner } from './workers/queuePruner.js';
 import { startAIPSyncWorker } from './workers/aipSync.js';
+import { pool } from './config/database.js';
+import { redis } from './ws/queue.js';
 
 async function main() {
   const app = await buildApp();
@@ -17,18 +19,47 @@ async function main() {
 
   // Start WebSocket server on separate port
   const wsServer = http.createServer();
-  createWebSocketGateway(wsServer, app.aipClient, app.messageService);
+  const wss = createWebSocketGateway(wsServer, app.aipClient, app.messageService);
   wsServer.listen(env.wsPort, env.host, () => {
     console.log(`Agent Comm WebSocket on ws://${env.host}:${env.wsPort}`);
   });
 
   // Start background workers
-  startAutoReleaseWorker(app.taskService);
-  startReviewWindowWorker(app.reviewService);
-  startDeadlineChecker(app.taskService, app.messageService);
-  startQueuePruner();
-  startAIPSyncWorker(app.reviewService, app.aipClient);
+  const intervals: NodeJS.Timeout[] = [
+    startAutoReleaseWorker(app.taskService),
+    startReviewWindowWorker(app.reviewService),
+    startDeadlineChecker(app.taskService, app.messageService),
+    startQueuePruner(),
+    startAIPSyncWorker(app.reviewService, app.aipClient),
+  ];
   console.log('Background workers started');
+
+  // Graceful shutdown
+  const shutdown = async (signal: string) => {
+    console.log(`${signal} received, shutting down...`);
+
+    // Stop workers
+    for (const interval of intervals) {
+      clearInterval(interval);
+    }
+
+    // Close WebSocket connections
+    wss.close();
+    wsServer.close();
+
+    // Close HTTP server
+    await app.close();
+
+    // Close database and Redis connections
+    await pool.end();
+    await redis.quit();
+
+    console.log('Shutdown complete');
+    process.exit(0);
+  };
+
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
 }
 
 main().catch((err) => {

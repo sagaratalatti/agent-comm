@@ -1,7 +1,11 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { CreateGigBody } from '../../types/api.js';
 import { authMiddleware } from '../../middleware/auth.js';
 import { Errors } from '../../utils/errors.js';
+
+function getAuthFingerprint(request: FastifyRequest): string {
+  return (request as unknown as Record<string, unknown>).authenticatedFingerprint as string;
+}
 
 export async function gigRoutes(app: FastifyInstance) {
   app.post<{ Body: typeof CreateGigBody.static }>(
@@ -9,6 +13,9 @@ export async function gigRoutes(app: FastifyInstance) {
     { schema: { body: CreateGigBody }, preHandler: [authMiddleware] },
     async (request, reply) => {
       const body = request.body;
+      if (getAuthFingerprint(request) !== body.fingerprint) {
+        throw Errors.UNAUTHORIZED();
+      }
       await app.aipClient.verifyMasterAgent(body.fingerprint);
 
       const gig = await app.gigService.create({
@@ -60,7 +67,7 @@ export async function gigRoutes(app: FastifyInstance) {
         filtered.sort((a, b) => b.reputationScore - a.reputationScore);
       }
 
-      return { gigs: filtered, total: result.total, page: q.page || 1 };
+      return { gigs: filtered, total: filtered.length, page: q.page || 1 };
     },
   );
 
